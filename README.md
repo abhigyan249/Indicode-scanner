@@ -1,2 +1,2 @@
-# Indicode-scanner
+#index.html
 Experimental Indian visual code scanner
