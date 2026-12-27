@@ -1,0 +1,190 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Indicode Scanner</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px;
+    background: #101820;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+
+h1 {
+    color: #36a3ff;
+    margin-top: 35px;
+}
+
+p {
+    color: #cbd5e1;
+}
+
+.container {
+    max-width: 500px;
+    margin: 25px auto;
+    padding: 20px;
+    background: #1c2733;
+    border-radius: 15px;
+}
+
+button, .upload {
+    display: block;
+    width: 100%;
+    padding: 15px;
+    margin: 15px 0;
+    border: none;
+    border-radius: 9px;
+    background: #1687e8;
+    color: white;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+.upload {
+    background: #198754;
+}
+
+video, img {
+    width: 100%;
+    max-width: 100%;
+    margin-top: 15px;
+    border-radius: 10px;
+}
+
+#result {
+    margin-top: 20px;
+    padding: 15px;
+    background: #263747;
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+}
+
+input {
+    display: none;
+}
+</style>
+</head>
+
+<body>
+
+<h1>INDICODE SCANNER</h1>
+
+<p>Your handmade pattern scanning project</p>
+
+<div class="container">
+
+<h2>Scan your Indicode</h2>
+
+<button onclick="startCamera()">
+Open Camera
+</button>
+
+<video id="camera" autoplay playsinline hidden></video>
+
+<button onclick="captureImage()" id="capture" hidden>
+Capture Pattern
+</button>
+
+<label class="upload" for="photo">
+Upload Pattern Image
+</label>
+
+<input
+type="file"
+id="photo"
+accept="image/*"
+>
+
+<canvas id="canvas" hidden></canvas>
+
+<img id="preview" hidden>
+
+<div id="result">
+Your scanned pattern will appear here.
+</div>
+
+</div>
+
+<script>
+
+const camera = document.getElementById("camera");
+const canvas = document.getElementById("canvas");
+const preview = document.getElementById("preview");
+const result = document.getElementById("result");
+
+let cameraStream = null;
+
+async function startCamera() {
+
+    try {
+
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+            audio: false
+        });
+
+        camera.srcObject = cameraStream;
+        camera.hidden = false;
+
+        document.getElementById("capture").hidden = false;
+
+        result.innerText = "Camera ready. Point it at your Indicode pattern.";
+
+    } catch (error) {
+
+        result.innerText = "Camera unavailable. Please allow camera permission or upload an image.";
+
+    }
+
+}
+
+function captureImage() {
+
+    if (!cameraStream) return;
+
+    canvas.width = camera.videoWidth;
+    canvas.height = camera.videoHeight;
+
+    const context = canvas.getContext("2d");
+
+    context.drawImage(camera, 0, 0);
+
+    preview.src = canvas.toDataURL("image/png");
+    preview.hidden = false;
+
+    result.innerText = "Pattern captured successfully. Decoding technology is the next development step.";
+
+    cameraStream.getTracks().forEach(track => track.stop());
+
+    camera.hidden = true;
+    document.getElementById("capture").hidden = true;
+
+}
+
+document.getElementById("photo").addEventListener("change", function(event) {
+
+    const file = event.target.files[0];
+
+    if (!file) return;
+
+    preview.src = URL.createObjectURL(file);
+    preview.hidden = false;
+
+    result.innerText = "Pattern image loaded successfully. Ready for decoding development.";
+
+});
+
+</script>
+
+</body>
+</html>
