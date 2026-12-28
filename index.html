@@ -1,194 +1,311 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Indicode Scanner</title>
-
+<meta name="theme-color" content="#101820">
+<title>IndiCode Scanner</title>
 <style>
-* {
-    box-sizing: border-box;
-}
-
+* { box-sizing: border-box; }
 body {
-    margin: 0;
-    padding: 20px;
-    background: #101820;
-    color: white;
-    font-family: Arial, sans-serif;
-    text-align: center;
+  margin: 0; padding: 20px; background: #101820; color: white;
+  font-family: Arial, sans-serif; text-align: center;
 }
-
-h1 {
-    color: #36a3ff;
-    margin-top: 35px;
-}
-
-p {
-    color: #cbd5e1;
-}
-
+h1 { color: #36a3ff; margin-top: 35px; }
+p { color: #cbd5e1; }
 .container {
-    max-width: 500px;
-    margin: 25px auto;
-    padding: 20px;
-    background: #1c2733;
-    border-radius: 15px;
+  max-width: 500px; margin: 25px auto; padding: 20px;
+  background: #1c2733; border-radius: 15px;
 }
-
 button, .upload {
-    display: block;
-    width: 100%;
-    padding: 15px;
-    margin: 15px 0;
-    border: none;
-    border-radius: 9px;
-    background: #1687e8;
-    color: white;
-    font-size: 17px;
-    cursor: pointer;
+  display: block; width: 100%; padding: 15px; margin: 15px 0;
+  border: 0; border-radius: 9px; background: #1687e8; color: white;
+  font-size: 17px; cursor: pointer;
 }
-
-.upload {
-    background: #198754;
-}
-
-video, img {
-    width: 100%;
-    max-width: 100%;
-    margin-top: 15px;
-    border-radius: 10px;
-}
-
+.upload { background: #198754; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+video, img { width: 100%; max-width: 100%; margin-top: 15px; border-radius: 10px; }
 #result {
-    margin-top: 20px;
-    padding: 15px;
-    background: #263747;
-    border-radius: 10px;
-    overflow-wrap: anywhere;
+  margin-top: 20px; padding: 15px; background: #263747;
+  border-radius: 10px; overflow-wrap: anywhere; text-align: left;
 }
-
-input {
-    display: none;
+input[type="file"] { display: none; }
+input[type="text"], textarea {
+  display: block; width: 100%; padding: 13px; margin: 10px 0;
+  border: 1px solid #526579; border-radius: 8px; background: #101820;
+  color: white; font-size: 16px;
 }
+.small { font-size: 13px; color: #aebdca; line-height: 1.45; }
+#openLink { background: #198754; display: none; text-decoration: none; }
 </style>
 </head>
-
 <body>
-
 <h1>INDICODE SCANNER</h1>
-
 <p>Your handmade pattern scanning project</p>
 
 <div class="container">
+  <h2>Scan your Indicode</h2>
 
-<h2>Scan your Indicode</h2>
+  <button onclick="startCamera()">Open Camera</button>
+  <video id="camera" autoplay playsinline hidden></video>
+  <button onclick="captureImage()" id="capture" hidden>Capture Pattern</button>
 
-<button onclick="startCamera()">
-Open Camera
-</button>
+  <label class="upload" for="photo">Upload Pattern Image</label>
+  <input type="file" id="photo" accept="image/*">
+  <canvas id="canvas" hidden></canvas>
+  <img id="preview" alt="Captured IndiCode pattern" hidden>
 
-<video id="camera" autoplay playsinline hidden></video>
+  <div id="result" role="status" aria-live="polite">
+    Your scanned pattern will appear here.
+  </div>
 
-<button onclick="captureImage()" id="capture" hidden>
-Capture Pattern
-</button>
-
-<label class="upload" for="photo">
-Upload Pattern Image
-</label>
-
-<input
-type="file"
-id="photo"
-accept="image/*"
->
-
-<canvas id="canvas" hidden></canvas>
-
-<img id="preview" hidden>
-
-<div id="result">
-Your scanned pattern will appear here.
-</div>
-
+  <hr style="border-color:#526579; margin:24px 0">
+  <h3>Step 2 — Detect lines and shapes</h3>
+  <p class="small">This experiment converts the uploaded image to a black-and-white line map, then measures connected regions. It detects visual structure; it does not yet translate the drawing into a message.</p>
+  <label for="threshold">Line sensitivity: <strong id="thresholdValue">155</strong></label>
+  <input id="threshold" type="range" min="40" max="230" value="155" style="width:100%; margin:12px 0">
+  <button id="analyzeButton" onclick="analyzePattern()" disabled>Detect Lines & Shapes</button>
+  <canvas id="analysisCanvas" style="display:none;width:100%;border-radius:10px;margin-top:12px"></canvas>
+  <div id="analysisResult" class="small" role="status" aria-live="polite">Upload or capture a pattern image to enable detection.</div>
+  <hr style="border-color:#526579; margin:24px 0">
+  <h3>URL decoding test</h3>
+  <p class="small">
+    Temporary test area: enter the text that a future IndiCode pattern decoder
+    extracts. This checks and prepares a safe website link. It does not yet
+    recognise the handwritten pattern itself.
+  </p>
+  <textarea id="decodedText" rows="3" placeholder="Paste decoded URL here, e.g. https://example.com"></textarea>
+  <button onclick="handleDecodedData(document.getElementById('decodedText').value)">
+    Decode URL
+  </button>
+  <a id="openLink" href="#" target="_blank" rel="noopener noreferrer">
+    Open Website
+  </a>
 </div>
 
 <script>
-
 const camera = document.getElementById("camera");
 const canvas = document.getElementById("canvas");
 const preview = document.getElementById("preview");
 const result = document.getElementById("result");
-
+const openLink = document.getElementById("openLink");
+const analysisCanvas = document.getElementById("analysisCanvas");
+const analysisResult = document.getElementById("analysisResult");
+const analyzeButton = document.getElementById("analyzeButton");
+const thresholdInput = document.getElementById("threshold");
+const thresholdValue = document.getElementById("thresholdValue");
 let cameraStream = null;
+let currentImageReady = false;
+
+thresholdInput.addEventListener("input", () => {
+  thresholdValue.textContent = thresholdInput.value;
+});
 
 async function startCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    result.textContent = "Camera access is not available. Open this page over HTTPS or upload an image.";
+    return;
+  }
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment" }, audio: false
+    });
+    camera.srcObject = cameraStream;
+    camera.hidden = false;
+    document.getElementById("capture").hidden = false;
+    result.textContent = "Camera ready. Point it at your IndiCode pattern.";
+  } catch (error) {
+    result.textContent = "Camera unavailable. Allow camera permission or upload an image.";
+  }
+}
 
-    try {
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  }
+  camera.srcObject = null;
+  camera.hidden = true;
+  document.getElementById("capture").hidden = true;
+}
 
-        cameraStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: "environment" },
-            audio: false
-        });
-
-        camera.srcObject = cameraStream;
-        camera.hidden = false;
-
-        document.getElementById("capture").hidden = false;
-
-        result.innerText = "Camera ready. Point it at your Indicode pattern.";
-
-    } catch (error) {
-
-        result.innerText = "Camera unavailable. Please allow camera permission or upload an image.";
-
-    }
-
+function showCapturedImage(source) {
+  preview.onload = () => {
+    currentImageReady = true;
+    analyzeButton.disabled = false;
+    analysisResult.textContent = "Image ready. Tap “Detect Lines & Shapes”.";
+  };
+  preview.src = source;
+  preview.hidden = false;
+  openLink.style.display = "none";
+  result.textContent = "Pattern image loaded successfully.";
 }
 
 function captureImage() {
-
-    if (!cameraStream) return;
-
-    canvas.width = camera.videoWidth;
-    canvas.height = camera.videoHeight;
-
-    const context = canvas.getContext("2d");
-
-    context.drawImage(camera, 0, 0);
-
-    preview.src = canvas.toDataURL("image/png");
-    preview.hidden = false;
-
-    result.innerText = "Pattern captured successfully. Decoding technology is the next development step.";
-
-    cameraStream.getTracks().forEach(track => track.stop());
-
-    camera.hidden = true;
-    document.getElementById("capture").hidden = true;
-
+  if (!cameraStream || !camera.videoWidth) {
+    result.textContent = "Camera is not ready yet. Please wait a moment and try again.";
+    return;
+  }
+  canvas.width = camera.videoWidth;
+  canvas.height = camera.videoHeight;
+  canvas.getContext("2d").drawImage(camera, 0, 0);
+  showCapturedImage(canvas.toDataURL("image/png"));
+  stopCamera();
 }
 
 document.getElementById("photo").addEventListener("change", function(event) {
-
-    const file = event.target.files[0];
-
-    if (!file) return;
-
-    preview.src = URL.createObjectURL(file);
-    preview.hidden = false;
-
-    result.innerText = "Pattern image loaded successfully. Ready for decoding development.";
-
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => showCapturedImage(reader.result);
+  reader.onerror = () => {
+    result.textContent = "Could not read that image. Please choose another image.";
+  };
+  reader.readAsDataURL(file);
 });
 
 
-</script>
+// STEP 2 EXPERIMENT: grayscale thresholding + connected-component analysis.
+function otsuThreshold(gray) {
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
+  let totalSum = 0;
+  for (let i = 0; i < 256; i++) totalSum += i * hist[i];
+  let sumB = 0, weightB = 0, best = -1, threshold = 155;
+  for (let t = 0; t < 256; t++) {
+    weightB += hist[t];
+    if (!weightB) continue;
+    const weightF = gray.length - weightB;
+    if (!weightF) break;
+    sumB += t * hist[t];
+    const meanB = sumB / weightB;
+    const meanF = (totalSum - sumB) / weightF;
+    const between = weightB * weightF * (meanB - meanF) ** 2;
+    if (between > best) { best = between; threshold = t; }
+  }
+  return threshold;
+}
 
+function analyzePattern() {
+  if (!currentImageReady || !preview.naturalWidth) {
+    analysisResult.textContent = "Please upload or capture an image first.";
+    return;
+  }
+  analyzeButton.disabled = true;
+  analysisResult.textContent = "Analyzing image…";
+  setTimeout(() => {
+    try {
+      const maxSide = 650;
+      const scale = Math.min(1, maxSide / Math.max(preview.naturalWidth, preview.naturalHeight));
+      const w = Math.max(1, Math.round(preview.naturalWidth * scale));
+      const h = Math.max(1, Math.round(preview.naturalHeight * scale));
+      analysisCanvas.width = w; analysisCanvas.height = h;
+      const ctx = analysisCanvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(preview, 0, 0, w, h);
+      const frame = ctx.getImageData(0, 0, w, h);
+      const gray = new Uint8Array(w * h);
+      for (let p = 0, i = 0; p < frame.data.length; p += 4, i++) {
+        gray[i] = Math.round(.299 * frame.data[p] + .587 * frame.data[p+1] + .114 * frame.data[p+2]);
+      }
+      const autoT = otsuThreshold(gray);
+      const chosenT = Number(thresholdInput.value);
+      const mask = new Uint8Array(w * h);
+      let ink = 0;
+      for (let i = 0; i < gray.length; i++) {
+        if (gray[i] < chosenT) { mask[i] = 1; ink++; }
+        const v = mask[i] ? 20 : 250;
+        const p = i * 4;
+        frame.data[p] = frame.data[p+1] = frame.data[p+2] = v;
+        frame.data[p+3] = 255;
+      }
+      ctx.putImageData(frame, 0, 0);
+      analysisCanvas.style.display = "block";
+
+      // 8-neighbour flood fill; downsampling keeps this bounded on mobile.
+      const seen = new Uint8Array(mask.length);
+      const queue = new Int32Array(mask.length);
+      const components = [];
+      let endpoints = 0, junctions = 0;
+      const offsets = [-w-1,-w,-w+1,-1,1,w-1,w,w+1];
+      for (let start = 0; start < mask.length; start++) {
+        if (!mask[start] || seen[start]) continue;
+        let head = 0, tail = 0, minX = w, minY = h, maxX = 0, maxY = 0;
+        queue[tail++] = start; seen[start] = 1;
+        while (head < tail) {
+          const at = queue[head++], x = at % w, y = (at / w) | 0;
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+          let neighbours = 0;
+          for (let k = 0; k < 8; k++) {
+            const nx = x + (k === 0 || k === 3 || k === 5 ? -1 : k === 2 || k === 4 || k === 7 ? 1 : 0);
+            const ny = y + (k < 3 ? -1 : k > 4 ? 1 : 0);
+            if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+            const ni = at + offsets[k];
+            if (mask[ni]) {
+              neighbours++;
+              if (!seen[ni]) { seen[ni] = 1; queue[tail++] = ni; }
+            }
+          }
+          if (neighbours === 1) endpoints++;
+          if (neighbours >= 4) junctions++;
+        }
+        components.push({ pixels: tail, width: maxX-minX+1, height: maxY-minY+1 });
+      }
+      components.sort((a,b) => b.pixels-a.pixels);
+      const largest = components[0] || {pixels:0,width:0,height:0};
+      const percent = (100 * ink / mask.length).toFixed(1);
+      analysisResult.innerHTML =
+        "<strong>Detection results</strong><br>" +
+        "Image size analyzed: " + w + " × " + h + " pixels<br>" +
+        "Automatic contrast estimate (Otsu): " + autoT + "<br>" +
+        "Selected line threshold: " + chosenT + "<br>" +
+        "Dark-pixel coverage: " + percent + "%<br>" +
+        "Connected regions found: " + components.length + "<br>" +
+        "Largest region: " + largest.pixels + " pixels (" + largest.width + " × " + largest.height + " px bounding box)<br>" +
+        "Possible endpoint pixels: " + endpoints + "<br>" +
+        "Possible junction pixels: " + junctions +
+        "<br><br><strong>Interpretation:</strong> These are image-level measurements. Thick strokes, touching lines, notebook rules and shadows can merge regions or inflate junction estimates. This is not yet a reliable symbol decoder.";
+    } catch (err) {
+      analysisResult.textContent = "Analysis could not finish. Try a smaller or clearer image.";
+    } finally {
+      analyzeButton.disabled = false;
+    }
+  }, 30);
+}
+
+/*
+  URL HANDLER:
+  The future IndiCode visual decoder must pass its extracted text to this
+  function: handleDecodedData(extractedText).
+*/
+function handleDecodedData(decodedText) {
+  openLink.style.display = "none";
+  openLink.removeAttribute("href");
+
+  const candidate = String(decodedText || "").trim();
+  if (!candidate) {
+    result.textContent = "No data received. The decoder has not extracted a URL yet.";
+    return;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch (error) {
+    result.textContent = "The extracted data is not a valid URL. Check the text and try again.";
+    return;
+  }
+
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    result.textContent = "Blocked: only http:// and https:// website links are allowed.";
+    return;
+  }
+
+  openLink.href = parsed.href;
+  openLink.style.display = "block";
+  result.textContent = "URL decoded and validated: " + parsed.href +
+    "\nTap “Open Website” if you want to visit it.";
+}
+</script>
 </body>
 </html>
-
-
-
